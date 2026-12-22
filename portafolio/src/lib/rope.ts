@@ -1,6 +1,6 @@
 /** Cable simulado con Verlet: un extremo fijo en el panel y un plug con peso en el otro. */
 export type Point = { x: number; y: number; px: number; py: number };
-export type RopeState = 'free' | 'drag' | 'fly' | 'in';
+export type RopeState = 'free' | 'fly' | 'in';
 
 const NODES = 20;
 const GRAVITY = 0.85;
@@ -165,14 +165,5 @@ export class Rope {
 			d += `Q${f(p[i].x)} ${f(p[i].y)} ${f(ex)} ${f(ey)}`;
 		}
 		return d;
-	}
-
-	distanceTo(x: number, y: number) {
-		let best = { d: Infinity, i: 0 };
-		this.points.forEach((q, i) => {
-			const d = Math.hypot(q.x - x, q.y - y);
-			if (d < best.d) best = { d, i };
-		});
-		return best;
 	}
 }

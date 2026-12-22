@@ -1,5 +1,6 @@
-@import '@fontsource-variable/bricolage-grotesque/standard.css';
-@import '@fontsource-variable/public-sans';
+@import '@fontsource/philosopher/400.css';
+@import '@fontsource/philosopher/700.css';
+@import '@fontsource-variable/source-sans-3';
 
 /* Un equipo blanco de laboratorio. El único color de la página son los cables. */
 :root {
@@ -16,8 +17,8 @@
 		inset 0 1px 0 var(--hi), inset 0 -2px 0 var(--recess), 0 0 0 1px var(--recess),
 		0 30px 50px -26px var(--cast), 0 8px 14px -8px var(--cast);
 	--moulded-sm: inset 0 1px 0 var(--hi), 0 0 0 1px var(--recess), 0 5px 9px -5px var(--cast);
-	--display: 'Bricolage Grotesque Variable', 'Arial Narrow', sans-serif;
-	--body: 'Public Sans Variable', system-ui, sans-serif;
+	--display: 'Philosopher', Georgia, serif;
+	--body: 'Source Sans 3 Variable', system-ui, sans-serif;
 	--gutter-l: 132px;
 	--gutter-r: 132px;
 	color-scheme: light;
@@ -50,7 +51,7 @@ body {
 	margin: 0;
 	background: var(--wall);
 	color: var(--ink);
-	font: 400 1.06rem/1.55 var(--body);
+	font: 400 1.13rem/1.5 var(--body);
 	-webkit-font-smoothing: antialiased;
 	overflow-x: clip;
 	transition: background 0.35s;
@@ -59,7 +60,7 @@ h1,
 h2,
 h3 {
 	font-family: var(--display);
-	font-weight: 700;
+	font-weight: 400;
 }
 a {
 	color: inherit;

@@ -1,102 +1,114 @@
 <script lang="ts">
 	import { ui, type Lang, type Project } from '$lib/content';
+	import Devices from './Devices.svelte';
 
 	let { project: p, index, lang }: { project: Project; index: number; lang: Lang } = $props();
 	const t = $derived(ui[lang]);
-	let dialog = $state<HTMLDialogElement>();
-	let open = $state(false);
+	/** Logos en `static/stack`. El de WebSocket es negro y se invierte con la luz apagada. */
+	const logos: Record<string, string> = {
+		SvelteKit: 'svelte',
+		WebSocket: 'websocket',
+		Go: 'go',
+		PostgreSQL: 'postgresql',
+		S3: 's3',
+		'React Native': 'react',
+		Stripe: 'stripe',
+		Drizzle: 'drizzle',
+		Docker: 'docker',
+		Flutter: 'flutter',
+		Traefik: 'traefik',
+		Chrome: 'chrome'
+	};
+	let at = $state(0);
+	let phoneAt = $state(0);
+	const trio = $derived(p.layout === 'trio');
+	const thumbs = $derived(trio ? 0 : p.desktops.length);
 </script>
 
 <article class="module {p.layout}" id={p.id} data-cable={index} style:--c={p.color}>
 	<ul class="run" data-run>
 		{#each p.chain as part (part)}
-			<li>{part}</li>
+			<li>
+				{#each part.split(' + ') as name, i (name)}
+					<span class="tech" class:extra={i > 0}>
+						{#if i}<span>+</span>{/if}
+						<img class={logos[name]} src="/stack/{logos[name]}.svg" alt="" />{name}
+					</span>
+				{/each}
+			</li>
 		{/each}
 	</ul>
 
-	<div class="text">
-		<h2>{p.name}</h2>
-		<p class="kind">{p.kind[lang]}<br />{p.period[lang]}</p>
-		<p class="line">{p.line[lang]}</p>
-		{#if p.detail[lang]}<p class="detail">{p.detail[lang]}</p>{/if}
-		{#if p.url || p.gallery.length}
-			<div class="actions">
-				{#if p.url}
-					<a class="key" href={p.url} target="_blank" rel="noopener">{p.cta?.[lang] ?? t.visit}</a>
+	<div class="text" data-quiet>
+		<div class="intro">
+			<p class="scratch">
+				<svg viewBox="0 0 26 24" aria-hidden="true">
+					<rect x="1" y="13" width="11" height="10" rx="2" /><rect
+						x="14"
+						y="13"
+						width="11"
+						height="10"
+						rx="2"
+					/><rect class="top" x="7.500" y="1" width="11" height="10" rx="2" />
+				</svg>
+				{t.scratch}
+			</p>
+			<h2>{p.name}</h2>
+			<p class="kind">{p.kind[lang]}<br />{p.period[lang]}</p>
+			<p class="line">{p.line[lang]}</p>
+		</div>
+		<div class="role">
+			<h3>{t.did}</h3>
+			<ul>
+				{#each p.did[lang] as item (item)}<li>{item}</li>{/each}
+			</ul>
+			{#if p.url}
+				<a class="key" href={p.url} target="_blank" rel="noopener">{p.cta?.[lang] ?? t.visit}</a>
+			{/if}
+		</div>
+	</div>
+
+	<div class="stage" data-station={p.layout} data-tone={p.color}>
+		<Devices project={p} {lang} variant={p.layout} {at} {phoneAt} jacks />
+		{#if thumbs + p.phones.length > 2}
+			<div class="thumbs" role="group" aria-label="{t.screens} {p.name}">
+				{#if !trio}
+					{#each p.desktops as shot, i (shot.src)}
+						<button
+							type="button"
+							aria-pressed={at === i}
+							aria-label="{t.shotOf} {p.name} {i + 1}"
+							onclick={() => (at = i)}
+						>
+							<img src={shot.src} alt="" width="160" height="100" loading="lazy" />
+						</button>
+					{/each}
 				{/if}
-				{#if p.gallery.length}
+				{#each p.phones as shot, i (shot.src)}
 					<button
-						class="plain"
 						type="button"
-						onclick={() => {
-							open = true;
-							dialog?.showModal();
-						}}>{t.gallery}</button
+						class="tall"
+						aria-pressed={phoneAt === i}
+						aria-label="{t.phoneOf} {p.name} {i + 1}"
+						onclick={() => (phoneAt = i)}
 					>
-				{/if}
+						<img src={shot.src} alt="" width="46" height="100" loading="lazy" />
+					</button>
+				{/each}
 			</div>
 		{/if}
 	</div>
-
-	<div class="stage">
-		<div class="frame">
-			<i class="jack in" data-in></i>
-			<i class="jack out" data-out></i>
-			<img
-				src={p.shot}
-				alt="{t.shotOf} {p.name}"
-				width="1600"
-				height="1000"
-				loading="lazy"
-				decoding="async"
-			/>
-		</div>
-		{#each p.phones as phone (phone)}
-			<img
-				class="phone"
-				src={phone}
-				alt="{t.phoneOf} {p.name}"
-				width="520"
-				height="1125"
-				loading="lazy"
-				decoding="async"
-			/>
-		{/each}
-	</div>
-
-	{#if p.gallery.length}
-		<dialog
-			bind:this={dialog}
-			aria-label={p.name}
-			onclose={() => (open = false)}
-			onclick={(e) => e.target === dialog && dialog?.close()}
-		>
-			<button class="key" type="button" onclick={() => dialog?.close()}>{t.close}</button>
-			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-			<div class="strip" tabindex="0" role="region" aria-label={p.name}>
-				{#if open}
-					{#each p.gallery as src, k (src)}
-						<img {src} alt="{t.shotOf} {p.name}, {k + 1}" />
-					{/each}
-				{/if}
-			</div>
-		</dialog>
-	{/if}
 </article>
 
 <style>
 	.module {
 		position: relative;
 		display: grid;
-		grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-		column-gap: clamp(32px, 4.5vw, 80px);
+		grid-template-columns: minmax(0, 4.2fr) minmax(0, 7.8fr);
+		column-gap: clamp(32px, 4vw, 70px);
 		padding-top: 24px;
-		margin-bottom: clamp(110px, 13vw, 200px);
-		scroll-margin-top: 80px;
-	}
-	.compact {
-		grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
-		margin-bottom: clamp(90px, 9vw, 140px);
+		margin-bottom: clamp(110px, 12vw, 180px);
+		scroll-margin-top: 60px;
 	}
 
 	/* El cable pasa por detrás de estos conectores */
@@ -104,19 +116,43 @@
 		grid-column: 1 / -1;
 		display: flex;
 		gap: clamp(20px, 3vw, 46px);
-		margin: 0 0 70px;
+		margin: 0 0 76px;
 		padding: 0 0 0 26px;
 		list-style: none;
 	}
 	.run li {
 		position: relative;
-		padding: 7px 16px;
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		padding: 7px 16px 7px 12px;
 		border-radius: 8px;
 		background: linear-gradient(var(--hi), var(--plastic));
 		box-shadow: var(--moulded-sm);
-		font-size: 0.92rem;
+		font-size: 0.98rem;
 		font-weight: 600;
 		white-space: nowrap;
+	}
+	.tech {
+		display: inline-flex;
+		align-items: center;
+		gap: inherit;
+	}
+	.run img {
+		width: 20px;
+		height: 20px;
+		object-fit: contain;
+	}
+	/* El logo de Go es una palabra ancha */
+	.run .go {
+		width: 34px;
+	}
+	/* Su verde es casi blanco: sobre el plástico claro se oscurece */
+	:global(:root:not([data-lights='off'])) .run .drizzle {
+		filter: brightness(0.62);
+	}
+	:global([data-lights='off']) .run .websocket {
+		filter: invert(1);
 	}
 	.run li::before,
 	.run li::after {
@@ -140,207 +176,188 @@
 	.text {
 		align-self: center;
 	}
+	/* Etiqueta pegada al equipo, con bloques que se acomodan al conectarse */
+	.scratch {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		margin: 0 0 18px;
+		padding: 7px 14px 7px 10px;
+		border-radius: 7px;
+		background: var(--c);
+		color: #14100a;
+		font-weight: 700;
+		line-height: 1.2;
+		box-shadow:
+			inset 0 1px 0 #ffffff80,
+			0 5px 9px -5px var(--cast);
+	}
+	.module:nth-child(2) .scratch,
+	.module:nth-child(4) .scratch,
+	.module:nth-child(5) .scratch,
+	.module:nth-child(6) .scratch {
+		color: #fff;
+	}
+	.module:nth-child(4) .scratch,
+	.module:nth-child(5) .scratch,
+	.module:nth-child(6) .scratch {
+		background: color-mix(in oklab, var(--c), #000 14%);
+	}
+	.scratch svg {
+		width: 24px;
+		fill: currentColor;
+		overflow: visible;
+	}
+	:global([data-live]) .scratch rect {
+		animation: stack 0.5s 0.15s cubic-bezier(0.2, 0.8, 0.3, 1.3) backwards;
+	}
+	:global([data-live]) .scratch .top {
+		animation-delay: 0.45s;
+	}
+	@keyframes stack {
+		from {
+			transform: translateY(-16px);
+			opacity: 0;
+		}
+	}
 	h2 {
 		margin: 0;
-		font-size: clamp(2.3rem, 4.1vw, 4.4rem);
-		line-height: 0.94;
-		letter-spacing: -0.04em;
-		font-stretch: 86%;
+		font-size: clamp(2.5rem, 4vw, 4.2rem);
+		line-height: 1;
+		letter-spacing: -0.02em;
 		text-wrap: balance;
 	}
 	.kind {
-		margin: 16px 0 0;
+		margin: 12px 0 0;
 		color: var(--soft);
 	}
 	.line {
-		margin: 22px 0 0;
-		font-size: 1.25rem;
-		line-height: 1.42;
-		max-width: 34ch;
+		margin: 18px 0 0;
+		font-size: 1.3rem;
+		line-height: 1.38;
+		max-width: 36ch;
 	}
-	.detail {
-		margin: 14px 0 0;
-		color: var(--soft);
-		max-width: 46ch;
+	.role h3 {
+		margin: 26px 0 0;
+		font-size: 1.45rem;
+		line-height: 1.2;
 	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 14px 22px;
-		margin-top: 28px;
+	.role ul {
+		margin: 10px 0 0;
+		padding: 0;
+		list-style: none;
+		max-width: 50ch;
+	}
+	.role li {
+		position: relative;
+		padding: 5px 0 5px 24px;
+		line-height: 1.4;
+	}
+	.role li::before {
+		content: '';
+		position: absolute;
+		left: 2px;
+		top: 13px;
+		width: 10px;
+		height: 10px;
+		border-radius: 3px;
+		background: var(--c);
+	}
+	.role .key {
+		margin-top: 22px;
 	}
 
 	.stage {
-		position: relative;
+		align-self: center;
+		min-width: 0;
 	}
-	.frame {
-		position: relative;
-		padding: 14px;
-		border-radius: 20px;
-		background: var(--plastic);
-		box-shadow: var(--moulded);
+	.thumbs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin-top: 44px;
+		padding-left: 6%;
 	}
-	.frame img {
-		display: block;
-		width: 100%;
-		height: auto;
+	.trio .thumbs {
+		justify-content: center;
+		padding: 0;
+	}
+	.thumbs button {
+		padding: 4px;
+		border: 0;
 		border-radius: 8px;
-		box-shadow: 0 0 0 2px var(--recess);
+		background: var(--plastic);
+		box-shadow: var(--moulded-sm);
+		cursor: pointer;
+		transition: transform 0.15s;
 	}
-	.jack {
-		position: absolute;
-		background: var(--deep);
-		border: 5px solid var(--plastic);
-		box-shadow:
-			0 0 0 1px var(--recess),
-			0 4px 8px -2px var(--cast);
-		transition: border-color 0.35s;
+	.thumbs button:hover {
+		transform: translateY(-3px);
 	}
-	.jack.in {
-		top: -14px;
-		right: 90px;
-		width: 40px;
-		height: 24px;
-		border-radius: 8px 8px 3px 3px;
+	.thumbs [aria-pressed='true'] {
+		box-shadow: 0 0 0 3px var(--c);
 	}
-	.jack.out {
-		right: -14px;
-		bottom: 64px;
-		width: 24px;
-		height: 40px;
-		border-radius: 3px 8px 8px 3px;
-	}
-	:global([data-live]) .jack {
-		border-color: var(--c);
-	}
-	:global([data-live]) .frame {
-		animation: seat 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.2);
-	}
-	@keyframes seat {
-		0% {
-			transform: none;
-		}
-		30% {
-			transform: translateY(6px);
-		}
-		100% {
-			transform: none;
-		}
-	}
-	.phone {
-		position: absolute;
-		left: calc(clamp(32px, 4.5vw, 80px) * -0.82);
-		bottom: -72px;
-		width: 19%;
-		height: auto;
-		max-height: 88%;
+	.thumbs img {
+		display: block;
+		width: 118px;
+		height: 74px;
+		border-radius: 5px;
 		object-fit: cover;
 		object-position: top;
-		border-radius: 24px;
-		border: 7px solid var(--plastic);
-		box-shadow:
-			0 0 0 1px var(--recess),
-			0 26px 40px -14px var(--cast);
+	}
+	.thumbs .tall img {
+		width: 46px;
 	}
 
 	/* Pedinche: su identidad ocupa todo el ancho */
-	.wide {
+	.flank {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.wide .stage {
+	.flank .stage {
 		order: 2;
-	}
-	.wide .text {
-		order: 3;
-		display: grid;
-		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-		column-gap: clamp(32px, 4.5vw, 80px);
-		padding: 44px 0 0 min(27%, 320px);
 		width: 100%;
 	}
-	.wide .text h2 {
-		font-size: clamp(2.6rem, 5vw, 5.4rem);
+	.flank .thumbs {
+		justify-content: center;
+		padding: 0;
 	}
-	.wide .line {
-		grid-column: 2;
-		grid-row: 1;
-		align-self: end;
-		margin: 0;
-	}
-	.wide .detail {
-		grid-column: 2;
-		margin: 12px 0 0;
-	}
-	.wide .actions {
-		grid-column: 2;
-	}
-	.wide .frame img {
-		aspect-ratio: 16 / 7.6;
-		object-fit: cover;
-		object-position: top;
-	}
-	.wide .phone {
-		left: 34px;
-		bottom: -130px;
-		width: 19%;
-	}
-
-	dialog {
-		width: 100vw;
-		max-width: none;
-		height: 100dvh;
-		max-height: none;
-		padding: 20px 0;
-		border: 0;
-		background: transparent;
-	}
-	dialog[open] {
+	.flank .text {
+		order: 3;
 		display: grid;
-		grid-template-rows: auto minmax(0, 1fr);
-		gap: 18px;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		column-gap: clamp(32px, 5vw, 90px);
+		padding-top: 54px;
 	}
-	dialog::backdrop {
-		background: color-mix(in srgb, var(--wall) 94%, transparent);
-	}
-	dialog .key {
-		justify-self: end;
-		margin-right: 20px;
-	}
-	.strip {
-		display: flex;
-		align-items: center;
-		gap: 24px;
-		padding: 4px 6vw 24px;
-		overflow-x: auto;
-		scroll-snap-type: x proximity;
-		overscroll-behavior: contain;
-	}
-	.strip img {
-		flex: none;
-		max-width: 86vw;
-		max-height: 100%;
-		border-radius: 14px;
-		box-shadow: 0 0 0 1px var(--recess);
-		scroll-snap-align: center;
+	.flank .role h3 {
+		margin-top: 6px;
 	}
 
 	@media (max-width: 1239px) {
-		.module,
-		.compact {
+		.module {
 			grid-template-columns: minmax(0, 1fr);
 			padding-top: 10px;
-			margin-bottom: 100px;
+			margin-bottom: 96px;
 		}
 		.run {
 			gap: 12px;
-			margin-bottom: 40px;
+			margin-bottom: 44px;
 			padding-left: 14px;
 		}
 		.run li {
-			padding: 4px 7px;
+			gap: 5px;
+			padding: 4px 7px 4px 6px;
 			border-radius: 6px;
-			font-size: 0.75rem;
+			font-size: 0.8rem;
+		}
+		.run img {
+			width: 14px;
+			height: 14px;
+		}
+		.extra {
+			display: none;
+		}
+		.run .go {
+			width: 24px;
 		}
 		.run li::before,
 		.run li::after {
@@ -359,53 +376,40 @@
 		}
 		.stage {
 			order: 2;
+			width: 100%;
+			max-width: 760px;
+			justify-self: center;
 		}
 		.text,
-		.wide .text {
+		.flank .text {
 			order: 3;
 			display: block;
-			padding: 30px 0 0;
+			padding: 34px 0 0;
 		}
-		.line,
-		.wide .line {
-			margin-top: 18px;
-			font-size: 1.13rem;
+		.flank .role h3 {
+			margin-top: 26px;
 		}
-		.frame {
-			padding: 8px;
-			border-radius: 13px;
+		.thumbs,
+		.trio .thumbs,
+		.flank .thumbs {
+			gap: 8px;
+			margin-top: 28px;
+			padding: 0;
+			justify-content: flex-start;
 		}
-		.jack.in {
-			top: -9px;
-			right: 18px;
-			width: 24px;
-			height: 16px;
-			border-width: 3px;
+		.thumbs img {
+			width: 74px;
+			height: 48px;
 		}
-		.jack.out {
-			right: -8px;
-			bottom: 30px;
-			width: 14px;
-			height: 24px;
-			border-width: 3px;
+		.thumbs .tall img {
+			width: 36px;
 		}
-		.phone,
-		.wide .phone {
-			left: 10px;
-			bottom: -34px;
-			width: 25%;
-			border-width: 4px;
-			border-radius: 13px;
-		}
-		.module:has(.phone) .text {
-			padding-top: 58px;
-		}
-		.wide .frame img {
-			aspect-ratio: 16 / 10;
+		.line {
+			font-size: 1.2rem;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		:global([data-live]) .frame {
+		:global([data-live]) .scratch rect {
 			animation: none;
 		}
 	}

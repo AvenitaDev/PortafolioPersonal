@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { projects, ui, contact, type Lang } from '$lib/content';
 	import { Rope } from '$lib/rope';
+	import Devices from './Devices.svelte';
 
 	let { lang }: { lang: Lang } = $props();
 	const t = $derived(ui[lang]);
@@ -10,19 +11,22 @@
 	const UP = -Math.PI / 2;
 	const FLY_MS = 460;
 	const PULSE_MS = 420;
+	/** Tiempo que cada proyecto se queda en pantalla */
+	const STAY_MS = 7000;
 	const hang = [150, 214, 128, 190, 236, 160];
 
 	/** Cable conectado; `shown` cambia cuando el pulso llega a la pantalla. */
 	let active = $state(0);
 	let shown = $state(0);
-	let previous = $state<number | null>(null);
-	let dragging = $state<number | null>(null);
+	let paused = $state(false);
 	let seated = $state(false);
 	let ready = $state(false);
 	let order = $state(projects.map((_, i) => i));
 
 	let root: HTMLElement;
 	let socket: HTMLElement;
+	let stage: HTMLElement;
+	let controls: HTMLElement;
 	const holes: HTMLElement[] = $state([]);
 	const cableEls: SVGGElement[] = $state([]);
 	const plugEls: SVGGElement[] = $state([]);
@@ -32,6 +36,8 @@
 		active = i;
 		shown = i;
 	};
+
+	const next = () => connect((active + 1) % projects.length);
 
 	onMount(() => {
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -44,16 +50,9 @@
 		let fly: { i: number; start: number; from: { x: number; y: number } } | null = null;
 		let pulse: { i: number; start: number } | null = null;
 		let compress = 0;
-		/** Dedo o cursor que sujeta el plug; los demás se ignoran */
-		let finger: number | null = null;
-		const life = new AbortController();
+		let stayed = 0;
+		let gone = false;
 		let intro: ReturnType<typeof setTimeout>;
-		let pointer = { x: 0, y: 0 };
-
-		const local = (e: PointerEvent) => {
-			const r = root.getBoundingClientRect();
-			return { x: e.clientX - r.left, y: e.clientY - r.top };
-		};
 		const seat = () => ({ x: mouth.x, y: mouth.y + PLUG - 14 });
 
 		function measure() {
@@ -124,17 +123,12 @@
 			}
 			compress *= 0.82;
 
-			if (dragging !== null) follow(ropes[dragging], pointer);
-			ropes.forEach((rope, i) => {
+			ropes.forEach((rope) => {
 				const speed = rope.step();
 				const natural = rope.naturalAngle();
-				let turn: number;
-				if (rope.state === 'in' || rope.state === 'fly') turn = rope.turnTo(UP, 0.22);
-				else if (rope.state === 'drag') {
-					const close = Math.hypot(rope.end.x - mouth.x, rope.end.y - mouth.y) < 260;
-					turn = rope.turnTo(close ? UP : natural, 0.18);
-				} else turn = rope.turnTo(natural, 0.3);
-				if (speed > 0.12 || turn > 0.01 || i === dragging) moving = true;
+				const plugged = rope.state !== 'free';
+				const turn = rope.turnTo(plugged ? UP : natural, plugged ? 0.22 : 0.3);
+				if (speed > 0.12 || turn > 0.01) moving = true;
 			});
 			return moving;
 		}
@@ -155,8 +149,6 @@
 		}
 
 		function show(i: number) {
-			if (shown === i) return;
-			previous = shown;
 			shown = i;
 		}
 
@@ -184,7 +176,7 @@
 
 		/** Sin animación: deja todo en su posición de reposo en un solo cuadro. */
 		function settle() {
-			for (const rope of ropes) if (rope.state !== 'drag') rope.lay();
+			for (const rope of ropes) rope.lay();
 			for (let i = 0; i < 420; i++) advance(0);
 			draw();
 		}
@@ -197,11 +189,7 @@
 		}
 
 		connect = (i) => {
-			if (dragging !== null) {
-				// Eligieron otro proyecto con un plug en la mano: se suelta.
-				ropes[dragging].state = 'free';
-				dragging = null;
-			}
+			stayed = 0;
 			if (ropes[i].state === 'in' || fly?.i === i) return;
 			if (fly) {
 				ropes[fly.i].state = 'free';
@@ -230,87 +218,6 @@
 			wake();
 		};
 
-		function down(e: PointerEvent) {
-			const el = (e.target as Element).closest<SVGGElement>('[data-plug]');
-			if (!el || e.button !== 0) return;
-			const i = Number(el.dataset.plug);
-			if (fly || finger !== null) return;
-			finger = e.pointerId;
-			e.preventDefault();
-			el.setPointerCapture(e.pointerId);
-			const at = local(e);
-			const rope = ropes[i];
-			pointer = at;
-			if (rope.state === 'in') seated = false;
-			rope.state = 'drag';
-			rope.hold = { x: rope.end.x, y: rope.end.y };
-			dragging = i;
-			wake();
-		}
-
-		/** La mano sujeta el centro del conector, gire hacia donde gire. */
-		function follow(rope: Rope, at: { x: number; y: number }) {
-			rope.hold = { x: at.x - Math.cos(rope.angle) * 16, y: at.y - Math.sin(rope.angle) * 16 };
-		}
-
-		function move(e: PointerEvent) {
-			if (finger !== null && e.pointerId !== finger) return;
-			const at = local(e);
-			if (dragging !== null) {
-				const rope = ropes[dragging];
-				follow(rope, at);
-				if (Math.hypot(at.x - mouth.x, at.y - mouth.y - 14) < 56) {
-					const i = dragging;
-					dragging = null;
-					if (active === i) {
-						rope.state = 'in';
-						rope.hold = seat();
-						seated = true;
-						compress = 5;
-						pulse = { i, start: performance.now() };
-						wake();
-					} else connect(i);
-				}
-				if (reduced.matches) settle();
-				else wake();
-			} else if (e.pointerType === 'mouse' && !reduced.matches) {
-				// Al pasar el cursor, los cables se mueven con la velocidad de la mano.
-				const vx = Math.max(-14, Math.min(14, at.x - pointer.x));
-				const vy = Math.max(-8, Math.min(8, at.y - pointer.y));
-				for (const rope of ropes) {
-					const hit = rope.distanceTo(at.x, at.y);
-					if (hit.d > 26 || hit.i === 0) continue;
-					const q = rope.points[hit.i];
-					q.px -= vx * 0.45;
-					q.py -= vy * 0.3;
-					wake();
-				}
-			}
-			pointer = at;
-		}
-
-		function up(e: PointerEvent) {
-			if (e.pointerId !== finger) return;
-			finger = null;
-			if (dragging === null) return;
-			const i = dragging;
-			dragging = null;
-			if (i === active) {
-				// La pantalla nunca se queda sin señal: el cable activo regresa a la entrada.
-				const rope = ropes[i];
-				if (reduced.matches) {
-					rope.state = 'in';
-					rope.hold = seat();
-					seated = true;
-				} else {
-					rope.state = 'fly';
-					fly = { i, start: performance.now(), from: { x: rope.end.x, y: rope.end.y } };
-				}
-			} else ropes[i].state = 'free';
-			if (reduced.matches) settle();
-			else wake();
-		}
-
 		measure();
 		if (reduced.matches) {
 			ropes[0].state = 'in';
@@ -318,8 +225,7 @@
 			seated = true;
 			settle();
 		} else {
-			// Entrada: los cables caen del panel y La Mejor Opción se conecta sola.
-			ropes.forEach((rope, i) => rope.push((i % 2 ? 1 : -1) * (3 + i), 0, 6));
+			// Al abrir la página, La Mejor Opción se conecta sola.
 			const rope = ropes[0];
 			intro = setTimeout(() => {
 				if (rope.state !== 'free' || active !== 0) return;
@@ -340,7 +246,7 @@
 		});
 		resize.observe(root);
 		document.fonts?.ready.then(() => {
-			if (life.signal.aborted) return;
+			if (gone) return;
 			measure();
 			if (reduced.matches) settle();
 			else wake();
@@ -351,109 +257,104 @@
 		});
 		seen.observe(root);
 
-		// `touch-action` no aplica dentro del SVG: sin esto, el navegador toma el gesto como scroll.
-		root.addEventListener(
-			'touchstart',
-			(e) => {
-				if ((e.target as Element).closest('[data-plug]')) e.preventDefault();
-			},
-			{ passive: false, signal: life.signal }
-		);
-		root.addEventListener('pointerdown', down, { signal: life.signal });
-		root.addEventListener('pointermove', move, { signal: life.signal });
-		root.addEventListener('pointerup', up, { signal: life.signal });
-		root.addEventListener('lostpointercapture', up, { signal: life.signal });
-		root.addEventListener('pointercancel', up, { signal: life.signal });
+		// El siguiente proyecto entra solo, salvo que alguien esté mirando de cerca este.
+		const clock = setInterval(() => {
+			const busy =
+				paused ||
+				reduced.matches ||
+				!visible ||
+				document.hidden ||
+				!seated ||
+				stage.matches(':hover, :focus-within') ||
+				controls.matches(':focus-visible, :has(:focus-visible)');
+			if (busy) return;
+			stayed += 250;
+			if (stayed >= STAY_MS) next();
+		}, 250);
 		// Precarga las demás pantallas para que el cambio no parpadee.
 		const preload = setTimeout(() => {
-			for (const p of projects) new Image().src = p.shot;
+			for (const p of projects)
+				for (const shot of [p.desktops[0], p.phones[0]]) new Image().src = shot.src;
 		}, 1500);
 
 		return () => {
 			cancelAnimationFrame(frame);
 			clearTimeout(preload);
 			clearTimeout(intro);
-			life.abort();
+			clearInterval(clock);
+			gone = true;
 			resize.disconnect();
 			seen.disconnect();
 		};
 	});
 </script>
 
-<section class="bay" bind:this={root} style:--cable={projects[active].color}>
-	<div class="copy">
+<section class="bay" bind:this={root}>
+	<div class="copy" data-quiet>
 		<h1>
 			{t.h1a}
 			<span>{t.h1b}</span>
 		</h1>
 		<p>{t.support}</p>
-		<div class="actions">
-			<a class="key" href="mailto:{contact.email}">{t.write}</a>
-			<span class="hint">{t.hint}</span>
+		<a class="key" href="mailto:{contact.email}">{t.write}</a>
+	</div>
+
+	<a
+		class="display"
+		data-station="hero"
+		data-tone={projects[shown].color}
+		href="#{projects[shown].id}"
+		aria-label="{t.see}: {projects[shown].name}"
+		bind:this={stage}
+	>
+		<Devices project={projects[shown]} {lang} eager />
+	</a>
+
+	<div class="controls" data-quiet bind:this={controls}>
+		<a href="#{projects[shown].id}">
+			<b>{projects[shown].name}</b>
+			<span>{t.see}</span>
+		</a>
+		<div>
+			<button class="press" type="button" onclick={next}>
+				{t.next}
+				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.500 4l4 4-4 4" /></svg>
+			</button>
+			<button
+				class="press square"
+				type="button"
+				aria-label={paused ? t.resume : t.pause}
+				title={paused ? t.resume : t.pause}
+				onclick={() => (paused = !paused)}
+			>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<path d={paused ? 'M5 3l8 5-8 5z' : 'M5.500 3.500v9M10.500 3.500v9'} />
+				</svg>
+			</button>
 		</div>
 	</div>
 
-	<a class="display" href="#{projects[shown].id}" class:off={!seated}>
-		<span class="screen">
-			{#if previous !== null}
-				<img src={projects[previous].shot} alt="" width="1600" height="1000" />
-			{/if}
-			{#key shown}
-				<img
-					class:scan={previous !== null}
-					src={projects[shown].shot}
-					alt="{t.shotOf} {projects[shown].name}"
-					width="1600"
-					height="1000"
-					fetchpriority="high"
-				/>
-			{/key}
-		</span>
-		<span class="bezel" aria-live="polite">
-			<i class="led" class:on={seated}></i>
-			<b>{projects[shown].name}</b>
-			<span>{t.see}</span>
-		</span>
-	</a>
-
-	<div class="rail" data-loom-origin role="group" aria-label={t.sources}>
+	<div class="rail" data-loom-origin aria-hidden="true">
 		<i class="screw"></i>
 		<i class="screw right"></i>
 		{#each projects as p, i (p.id)}
-			<button
-				type="button"
+			<div
 				class="source"
+				class:on={active === i}
 				style:--c={p.color}
 				style:--i={i < 3 ? i + 1 : i + 2}
-				aria-pressed={active === i}
-				onclick={() => connect(i)}
 			>
-				<span class="label"><b aria-hidden="true">{i + 1}</b> <span>{p.short[lang]}</span></span>
+				<span class="label"><b>{i + 1}</b> <span>{p.short[lang]}</span></span>
 				<i class="hole" data-n={i + 1} bind:this={holes[i]}></i>
-			</button>
+			</div>
 		{/each}
-		<div class="input" class:armed={dragging !== null}>
+		<div class="input">
 			<span class="label">{t.input}</span>
 			<i class="socket" bind:this={socket}></i>
 		</div>
 	</div>
 
 	<div class="hang" aria-hidden="true"></div>
-
-	<ul class="legend" aria-label={t.sources}>
-		{#each projects as p, i (p.id)}
-			<li>
-				<button
-					type="button"
-					style:--c={p.color}
-					aria-pressed={active === i}
-					onclick={() => connect(i)}
-				>
-					<b>{i + 1}</b>{p.short[lang]}
-				</button>
-			</li>
-		{/each}
-	</ul>
 
 	<svg class="cables" class:ready aria-hidden="true">
 		{#each order as i (i)}
@@ -466,8 +367,7 @@
 					<path class="shine" />
 					<path class="pulse" pathLength="100" bind:this={pulseEls[i]} />
 				</g>
-				<g class="plug" class:held={dragging === i} data-plug={i} bind:this={plugEls[i]}>
-					<rect class="grip" x="-24" y="-16" width="48" height="76" />
+				<g class="plug" bind:this={plugEls[i]}>
 					<rect class="tip" x="-7" y="30" width="14" height="16" rx="2" />
 					<path class="contacts" d="M-3.5 33v9M0 33v9M3.5 33v9" />
 					<path class="boot" d="M-5 -14h10l3 16h-16z" />
@@ -497,9 +397,8 @@
 	}
 	h1 {
 		font-size: clamp(2.7rem, 5.1vw, 5.6rem);
-		line-height: 0.93;
-		letter-spacing: -0.045em;
-		font-stretch: 86%;
+		line-height: 0.98;
+		letter-spacing: -0.02em;
 		margin: 0;
 		text-wrap: balance;
 	}
@@ -507,109 +406,95 @@
 		display: block;
 		font-size: 0.72em;
 		margin-top: 0.28em;
-		letter-spacing: -0.035em;
+		letter-spacing: -0.01em;
 	}
 	.copy p {
 		max-width: 47ch;
 		margin: 24px 0 0;
 		color: var(--soft);
 	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 12px 22px;
+	.copy .key {
 		margin-top: 26px;
 	}
-	.hint {
-		font-size: 0.95rem;
-		color: var(--soft);
-	}
-
-	/* Pantalla */
 	.display {
-		position: relative;
 		display: block;
 		align-self: end;
-		padding: 14px 14px 0;
-		border-radius: 20px 20px 0 0;
-		background: var(--plastic);
-		box-shadow: var(--moulded);
+		margin: 0 -44px 0 -34px;
 		color: inherit;
-		text-decoration: none;
+		border-radius: 12px;
 	}
-	.screen {
-		position: relative;
-		display: block;
-		aspect-ratio: 16 / 10;
-		overflow: hidden;
-		border-radius: 8px;
-		background: #101413;
-		box-shadow: 0 0 0 2px var(--recess);
-	}
-	.screen img {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-	.screen::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background: #101413;
-		opacity: 0;
-		transition: opacity 0.25s;
-		pointer-events: none;
-	}
-	.off .screen::after {
-		opacity: 0.38;
-	}
-	.scan {
-		animation: scan 0.38s cubic-bezier(0.2, 0.7, 0.2, 1);
-	}
-	@keyframes scan {
-		from {
-			clip-path: inset(100% 0 0 0);
-			filter: brightness(2.2) saturate(0.2);
-		}
-		to {
-			clip-path: inset(0);
-			filter: none;
-		}
-	}
-	.bezel {
+
+	/* Mandos, montados sobre el panel junto a la entrada */
+	.controls {
+		grid-column: 2;
+		grid-row: 2;
+		z-index: 1;
+		align-self: center;
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 11px 6px 12px;
-		font-size: 0.95rem;
+		justify-content: space-between;
+		gap: 80px;
 	}
-	.bezel > span {
-		margin-left: auto;
+	.controls a {
+		display: grid;
+		line-height: 1.25;
+		text-decoration: none;
+	}
+	.controls a span {
+		font-size: 1rem;
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
-	.led {
-		width: 9px;
-		height: 9px;
-		border-radius: 50%;
-		background: var(--recess);
-		box-shadow: inset 0 1px 2px #0004;
-		transition: background 0.2s;
+	.controls div {
+		display: flex;
+		gap: 10px;
 	}
-	.led.on {
-		background: var(--cable);
-		box-shadow: 0 0 8px var(--cable);
+	.press {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 9px;
+		min-width: 46px;
+		height: 46px;
+		padding: 0 16px;
+		border: 0;
+		border-radius: 10px;
+		background: linear-gradient(var(--hi), var(--plastic));
+		box-shadow:
+			0 0 0 1px var(--recess),
+			0 4px 0 var(--recess),
+			0 9px 10px -4px var(--cast);
+		color: inherit;
+		font: 600 1.05rem/1 var(--body);
+		cursor: pointer;
+		transition:
+			transform 0.12s,
+			box-shadow 0.12s;
+	}
+	.press:active {
+		transform: translateY(4px);
+		box-shadow:
+			0 0 0 1px var(--recess),
+			0 0 0 var(--recess);
+	}
+	.square {
+		padding: 0;
+	}
+	.press svg {
+		width: 17px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 
 	/* Panel de conexiones */
 	.rail {
 		grid-column: 1 / -1;
+		grid-row: 2;
 		position: relative;
-		display: grid;
-		grid-template-columns: subgrid;
+		display: flex;
 		height: 88px;
 		margin-inline: calc(var(--gutter-l) * -1) calc(var(--gutter-r) * -1);
 		padding-inline: var(--gutter-l) var(--gutter-r);
@@ -619,9 +504,6 @@
 			inset 0 -2px 0 var(--recess),
 			0 14px 26px -12px var(--cast);
 	}
-	.rail {
-		display: flex;
-	}
 	.source {
 		flex: 1 1 0;
 		min-width: 0;
@@ -630,15 +512,15 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 13px 2px 0;
-		border: 0;
-		background: none;
-		color: inherit;
-		font: inherit;
-		cursor: pointer;
+		color: var(--soft);
+	}
+	.source.on {
+		color: var(--ink);
 	}
 	.label {
-		font-size: 0.8rem;
-		line-height: 1.2;
+		font-size: 0.92rem;
+		line-height: 1.15;
+		text-align: center;
 		text-wrap: balance;
 	}
 	.source .label b {
@@ -651,8 +533,7 @@
 		bottom: 3px;
 		font: 700 0.82rem/1 var(--body);
 	}
-	.source:hover .label span,
-	.source[aria-pressed='true'] .label span {
+	.source.on .label span {
 		text-decoration: underline;
 		text-decoration-color: var(--c);
 		text-decoration-thickness: 2px;
@@ -692,12 +573,6 @@
 		box-shadow:
 			0 0 0 1px var(--recess),
 			0 6px 10px -3px var(--cast);
-		transition: box-shadow 0.2s;
-	}
-	.armed .socket {
-		box-shadow:
-			0 0 0 5px var(--cable),
-			0 6px 10px -3px var(--cast);
 	}
 	.screw {
 		position: absolute;
@@ -717,9 +592,6 @@
 	.hang {
 		grid-column: 1 / -1;
 		height: 268px;
-	}
-	.legend {
-		display: none;
 	}
 
 	/* Cables */
@@ -772,17 +644,6 @@
 		stroke-dasharray: 9 200;
 		opacity: 0;
 	}
-	.plug {
-		pointer-events: auto;
-		cursor: grab;
-		touch-action: none;
-	}
-	.held {
-		cursor: grabbing;
-	}
-	.grip {
-		fill: transparent;
-	}
 	.boot {
 		fill: color-mix(in oklab, var(--c), #000 22%);
 	}
@@ -815,6 +676,20 @@
 		text-anchor: middle;
 	}
 
+	/* El panel baja hasta dejar ver un tramo de cable; laptop y celular flotan arriba de él */
+	@media (min-width: 1240px) {
+		.bay {
+			grid-template-rows: minmax(calc(min(100svh, 1080px) - 330px), auto);
+		}
+		.display {
+			margin-bottom: 52px;
+		}
+	}
+	@media (min-width: 1240px) and (max-width: 1420px) {
+		.source .label {
+			font-size: 0.8rem;
+		}
+	}
 	@media (max-width: 1239px) {
 		.bay {
 			grid-template-columns: minmax(0, 1fr);
@@ -830,23 +705,28 @@
 			margin-top: 14px;
 			font-size: 1rem;
 		}
-		.actions {
+		.copy .key {
 			margin-top: 16px;
 		}
-		.hint {
-			display: none;
-		}
 		.display {
-			width: min(100%, 480px);
+			width: min(100%, 560px);
+			margin-inline: 0;
 			justify-self: center;
-			padding: 9px 9px 0;
-			border-radius: 15px 15px 0 0;
+			margin-bottom: 24px;
+		}
+		.controls,
+		.rail {
+			grid-column: 1;
+			grid-row: auto;
+		}
+		.controls {
+			gap: 12px;
+			margin-bottom: 20px;
 		}
 		.rail {
 			height: 60px;
 		}
 		.source {
-			pointer-events: none;
 			order: var(--i);
 			justify-content: flex-end;
 		}
@@ -886,44 +766,6 @@
 		.hang {
 			height: 176px;
 		}
-		.legend {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-			gap: 8px;
-			padding: 0;
-			margin: 0 0 40px;
-			list-style: none;
-		}
-		.legend button {
-			display: flex;
-			align-items: center;
-			gap: 9px;
-			width: 100%;
-			min-height: 48px;
-			padding: 6px 10px;
-			border: 0;
-			border-radius: 9px;
-			background: var(--plastic);
-			box-shadow: var(--moulded-sm);
-			color: inherit;
-			font: 600 0.92rem var(--body);
-			text-align: left;
-		}
-		.legend b {
-			display: grid;
-			place-items: center;
-			flex: none;
-			width: 24px;
-			height: 24px;
-			border-radius: 50%;
-			box-shadow: 0 0 0 4px var(--c);
-			background: #fff;
-			color: #171d1b;
-			font-size: 0.78rem;
-		}
-		.legend [aria-pressed='true'] {
-			box-shadow: 0 0 0 3px var(--c);
-		}
 		.shade,
 		.edge {
 			stroke-width: 10;
@@ -936,11 +778,6 @@
 		}
 		.pulse {
 			stroke-width: 5;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.scan {
-			animation: none;
 		}
 	}
 </style>

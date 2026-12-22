@@ -5,8 +5,8 @@
     "": {
       "name": "portafolio",
       "dependencies": {
-        "@fontsource-variable/bricolage-grotesque": "^5.3.2",
-        "@fontsource-variable/public-sans": "^5.3.1",
+        "@fontsource-variable/source-sans-3": "^5.3.2",
+        "@fontsource/philosopher": "^5.3.1",
       },
       "devDependencies": {
         "@eslint/compat": "^1.4.0",
@@ -102,9 +102,9 @@
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.4.1", "", { "dependencies": { "@eslint/core": "^0.17.0", "levn": "^0.4.1" } }, "sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA=="],
 
-    "@fontsource-variable/bricolage-grotesque": ["@fontsource-variable/bricolage-grotesque@5.3.2", "", {}, "sha512-Q4zdPkiFwxUc4xSvYU5fUrmBErcyiB/Il1ovE91Esz5GG/IzVHRK5GJsYmc/TINqlWnoM8UVqJkpjP7x2awYIQ=="],
+    "@fontsource-variable/source-sans-3": ["@fontsource-variable/source-sans-3@5.3.2", "", {}, "sha512-G1t3yt64PlbNXspYNxXe3chh/cv6K1gTOmV36MCaDkmfTyNOaUB7Aqhs/ceUlOxIDvn1rOpwV2eViE/ke+F+Gw=="],
 
-    "@fontsource-variable/public-sans": ["@fontsource-variable/public-sans@5.3.1", "", {}, "sha512-CqFfKAccDwwTjSB+8xcAyiCbOcd9V35/Jm/X01OjmAkzTX5+MO78vw09oNfX9qxYcdEf+/wTc0X0SjcEIkMXEQ=="],
+    "@fontsource/philosopher": ["@fontsource/philosopher@5.3.1", "", {}, "sha512-sOWBVAIFyszuwZ0Ss0IChSwXVBGALPolnm3YyeMuU9/0foyAxHRnUTP3VlplVRTK+YfmK05q44y0XiuIOLl63Q=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.1", "", {}, "sha512-5DyQ4+1JEUzejeK1JGICcideyfUbGixgS9jNgex5nqkW+cY7WZhxBigmieN5Qnw9ZosSNVC9KQKyb+GUaGyKUA=="],
 

@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { contact, projects, ui, type Lang } from '$lib/content';
 	import PatchBay from '$lib/components/PatchBay.svelte';
+	import SystemField from '$lib/components/SystemField.svelte';
 	import Loom from '$lib/components/Loom.svelte';
 	import ProjectModule from '$lib/components/ProjectModule.svelte';
 
@@ -59,9 +60,11 @@
 
 <a class="skip" href="#proyectos">{t.skip}</a>
 
+<SystemField />
+
 <header>
-	<a class="mark" href="/{lang}">Adrián Vázquez</a>
-	<nav>
+	<a class="mark" data-quiet href="/{lang}">Adrián Vázquez</a>
+	<nav data-quiet>
 		<a class="wide-only" href="#proyectos">{t.nav.work}</a>
 		<a class="wide-only" href="#sobre-mi">{t.nav.about}</a>
 		<a class="wide-only" href="#contacto">{t.nav.contact}</a>
@@ -90,8 +93,8 @@
 		</section>
 
 		<section class="also">
-			<h2>{t.alsoTitle}</h2>
-			<ul>
+			<h2 data-quiet>{t.alsoTitle}</h2>
+			<ul data-quiet>
 				{#each t.also as item (item.name)}
 					<li>
 						<h3>
@@ -105,16 +108,26 @@
 		</section>
 
 		<section id="sobre-mi" class="about">
-			<div class="photo">
-				<img src="/shots/adrian.webp" alt={t.photoAlt} width="1000" height="1333" loading="lazy" />
+			<div class="photo" data-station="card">
+				<img src="/shots/adrian.webp" alt={t.photoAlt} width="1122" height="1402" loading="lazy" />
+				<!-- Los cables pasan entre el fondo de la foto y el recorte de Adrián -->
+				<svg viewBox="0 0 1122 1402" aria-hidden="true">
+					{#each projects as p, i (p.id)}
+						<path
+							style:--c={p.color}
+							d="M-20 {300 + i * 36}H850q{200 - i * 34} 0 {200 - i * 34} {200 - i * 34}V1420"
+						/>
+					{/each}
+				</svg>
+				<img src="/shots/adrian-recorte.webp" alt="" width="1122" height="1402" loading="lazy" />
 			</div>
-			<div>
+			<div data-quiet>
 				<h2>{t.aboutTitle}</h2>
 				{#each t.about as text (text)}<p>{text}</p>{/each}
 			</div>
 		</section>
 
-		<section id="contacto" class="contact" data-final-panel>
+		<section id="contacto" class="contact" data-station="card" data-final-panel>
 			<div>
 				<h2>{t.contactTitle}</h2>
 				<p>{t.contactText}</p>
@@ -167,7 +180,7 @@
 	}
 	.mark {
 		font: 700 1.3rem/1 var(--display);
-		letter-spacing: -0.03em;
+		letter-spacing: -0.01em;
 		text-decoration: none;
 		white-space: nowrap;
 	}
@@ -225,7 +238,7 @@
 	.also h2 {
 		margin: 0;
 		font-size: clamp(1.7rem, 2.6vw, 2.7rem);
-		letter-spacing: -0.035em;
+		letter-spacing: -0.01em;
 		line-height: 1;
 	}
 	.also ul {
@@ -259,28 +272,34 @@
 		margin-bottom: clamp(110px, 13vw, 190px);
 	}
 	.photo {
+		display: grid;
 		padding: 14px;
 		border-radius: 20px;
 		background: var(--plastic);
 		box-shadow: var(--moulded);
 	}
-	.photo img {
+	.photo > * {
+		grid-area: 1 / 1;
 		display: block;
 		width: 100%;
 		height: auto;
 		border-radius: 8px;
+	}
+	.photo path {
+		fill: none;
+		stroke: var(--c);
+		stroke-width: 17;
 	}
 	.about h2,
 	.contact h2 {
 		margin: 0;
 		font-size: clamp(2.5rem, 5.2vw, 5.4rem);
 		line-height: 0.95;
-		letter-spacing: -0.045em;
-		font-stretch: 86%;
+		letter-spacing: -0.02em;
 		text-wrap: balance;
 	}
 	.about p {
-		max-width: 44ch;
+		max-width: 56ch;
 		margin: 24px 0 0;
 		font-size: 1.2rem;
 	}
