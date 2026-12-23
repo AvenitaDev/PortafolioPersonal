@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ui, type Lang, type Project, type Shot } from '$lib/content';
+	import { avif, laptopSizes, phoneSizes } from '$lib/images';
 
 	/** Laptop y celular con pantallas reales. `at` y `phoneAt` eligen la pantalla visible. */
 	let {
@@ -24,6 +25,8 @@
 	const phoneShot = (offset: number) =>
 		project.phones[(phoneAt + offset) % project.phones.length] as Shot;
 	const trio = $derived(variant === 'trio');
+	/** Solo el inicio se carga de inmediato */
+	const place = $derived(eager ? 'hero' : variant);
 </script>
 
 {#snippet phone(shot: Shot, slot: string, first: boolean, last: boolean)}
@@ -48,14 +51,17 @@
 							>
 						</div>
 					{/if}
-					<img
-						src={shot.src}
-						alt="{t.phoneOf} {project.name}"
-						width="520"
-						height="1125"
-						{loading}
-						decoding="async"
-					/>
+					<picture>
+						<source type="image/avif" srcset={avif(shot.src, 'phone')} sizes={phoneSizes[place]} />
+						<img
+							src={shot.src}
+							alt="{t.phoneOf} {project.name}"
+							width="520"
+							height="1125"
+							{loading}
+							decoding="async"
+						/>
+					</picture>
 				</div>
 			{/key}
 		</div>
@@ -75,15 +81,23 @@
 				<i class="camera"></i>
 				<div class="glass">
 					{#key project.desktops[at].src}
-						<img
-							class="view"
-							src={project.desktops[at].src}
-							alt="{t.shotOf} {project.name}"
-							width="1600"
-							height="1000"
-							{loading}
-							decoding="async"
-						/>
+						<picture>
+							<source
+								type="image/avif"
+								srcset={avif(project.desktops[at].src, 'desktop')}
+								sizes={laptopSizes[place]}
+							/>
+							<img
+								class="view"
+								src={project.desktops[at].src}
+								alt="{t.shotOf} {project.name}"
+								width="1600"
+								height="1000"
+								{loading}
+								fetchpriority={eager ? 'high' : undefined}
+								decoding="async"
+							/>
+						</picture>
 					{/key}
 				</div>
 			</div>
@@ -147,6 +161,9 @@
 		inset: 0;
 		background: linear-gradient(112deg, #ffffff1f, #ffffff08 26%, #0000 26.5%);
 		pointer-events: none;
+	}
+	picture {
+		display: contents;
 	}
 	.lid img {
 		display: block;

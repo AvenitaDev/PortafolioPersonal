@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ui, type Lang, type Project } from '$lib/content';
+	import { avif } from '$lib/images';
 	import Devices from './Devices.svelte';
 
 	let { project: p, index, lang }: { project: Project; index: number; lang: Lang } = $props();
@@ -80,7 +81,10 @@
 							aria-label="{t.shotOf} {p.name} {i + 1}"
 							onclick={() => (at = i)}
 						>
-							<img src={shot.src} alt="" width="160" height="100" loading="lazy" />
+							<picture>
+								<source type="image/avif" srcset={avif(shot.src, 'desktop')} sizes="118px" />
+								<img src={shot.src} alt="" width="160" height="100" loading="lazy" />
+							</picture>
 						</button>
 					{/each}
 				{/if}
@@ -92,7 +96,10 @@
 						aria-label="{t.phoneOf} {p.name} {i + 1}"
 						onclick={() => (phoneAt = i)}
 					>
-						<img src={shot.src} alt="" width="46" height="100" loading="lazy" />
+						<picture>
+							<source type="image/avif" srcset={avif(shot.src, 'phone')} sizes="46px" />
+							<img src={shot.src} alt="" width="46" height="100" loading="lazy" />
+						</picture>
 					</button>
 				{/each}
 			</div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { projects, ui, contact, type Lang } from '$lib/content';
+	import { avif, laptopSizes, phoneSizes } from '$lib/images';
 	import { Rope } from '$lib/rope';
 	import Devices from './Devices.svelte';
 
@@ -150,6 +151,15 @@
 
 		function show(i: number) {
 			shown = i;
+			fetchAhead((i + 1) % projects.length);
+		}
+
+		/** Descarga las pantallas del proyecto que sigue, para que el cambio no parpadee. */
+		function fetchAhead(i: number) {
+			const { desktops, phones } = projects[i];
+			const load = (srcset: string, sizes: string) => Object.assign(new Image(), { sizes, srcset });
+			if (desktops[0]) load(avif(desktops[0].src, 'desktop'), laptopSizes.hero);
+			load(avif(phones[0].src, 'phone'), phoneSizes.hero);
 		}
 
 		function loop(now: number) {
@@ -271,15 +281,8 @@
 			stayed += 250;
 			if (stayed >= STAY_MS) next();
 		}, 250);
-		// Precarga las demás pantallas para que el cambio no parpadee.
-		const preload = setTimeout(() => {
-			for (const p of projects)
-				for (const shot of [p.desktops[0], p.phones[0]]) new Image().src = shot.src;
-		}, 1500);
-
 		return () => {
 			cancelAnimationFrame(frame);
-			clearTimeout(preload);
 			clearTimeout(intro);
 			clearInterval(clock);
 			gone = true;

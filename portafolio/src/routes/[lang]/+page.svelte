@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { contact, projects, ui, type Lang } from '$lib/content';
+	import { avif, photoSizes } from '$lib/images';
 	import PatchBay from '$lib/components/PatchBay.svelte';
 	import SystemField from '$lib/components/SystemField.svelte';
 	import Loom from '$lib/components/Loom.svelte';
@@ -109,7 +110,20 @@
 
 		<section id="sobre-mi" class="about">
 			<div class="photo" data-station="card">
-				<img src="/shots/adrian.webp" alt={t.photoAlt} width="1122" height="1402" loading="lazy" />
+				<picture>
+					<source
+						type="image/avif"
+						srcset={avif('/shots/adrian.webp', 'photo')}
+						sizes={photoSizes}
+					/>
+					<img
+						src="/shots/adrian.webp"
+						alt={t.photoAlt}
+						width="1122"
+						height="1402"
+						loading="lazy"
+					/>
+				</picture>
 				<!-- Los cables pasan entre el fondo de la foto y el recorte de Adrián -->
 				<svg viewBox="0 0 1122 1402" aria-hidden="true">
 					{#each projects as p, i (p.id)}
@@ -119,7 +133,14 @@
 						/>
 					{/each}
 				</svg>
-				<img src="/shots/adrian-recorte.webp" alt="" width="1122" height="1402" loading="lazy" />
+				<picture>
+					<source
+						type="image/avif"
+						srcset={avif('/shots/adrian-recorte.webp', 'photo')}
+						sizes={photoSizes}
+					/>
+					<img src="/shots/adrian-recorte.webp" alt="" width="1122" height="1402" loading="lazy" />
+				</picture>
 			</div>
 			<div data-quiet>
 				<h2>{t.aboutTitle}</h2>
@@ -278,7 +299,11 @@
 		background: var(--plastic);
 		box-shadow: var(--moulded);
 	}
-	.photo > * {
+	.photo picture {
+		display: contents;
+	}
+	.photo img,
+	.photo svg {
 		grid-area: 1 / 1;
 		display: block;
 		width: 100%;

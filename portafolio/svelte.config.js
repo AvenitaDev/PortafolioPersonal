@@ -7,6 +7,8 @@ const config = {
 	// for more information about preprocessors
 	preprocess: vitePreprocess(),
 	kit: {
+		// El CSS va dentro del HTML: la página se pinta sin esperar otro archivo.
+		inlineStyleThreshold: 100_000,
 		adapter: adapter({
 			pages: 'build',
 			assets: 'build',

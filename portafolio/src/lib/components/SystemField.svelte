@@ -186,6 +186,10 @@
 				}
 				const body = new Path2D();
 				const face = new Path2D();
+				// Silueta: las dos caras y las aristas donde el costado cambia de lado.
+				const outline = new Path2D();
+				const last = SIDES * 2 - 2;
+				let was = (flatPts[0] - flatPts[last]) * dy - (flatPts[1] - flatPts[last + 1]) * dx > 0;
 				for (let i = 0; i < SIDES; i++) {
 					const j = (i + 1) % SIDES;
 					const [ax, ay, bx, by] = [
@@ -198,6 +202,11 @@
 					else face.moveTo(ax, ay);
 					// Todos los lados con el mismo giro, para que el relleno no deje huecos.
 					const turn = (bx - ax) * dy - (by - ay) * dx > 0;
+					if (turn !== was) {
+						outline.moveTo(ax, ay);
+						outline.lineTo(ax + dx, ay + dy);
+					}
+					was = turn;
 					body.moveTo(ax, ay);
 					if (turn) {
 						body.lineTo(bx, by);
@@ -211,10 +220,12 @@
 					body.closePath();
 				}
 				face.closePath();
+				outline.addPath(face);
+				outline.addPath(face, new DOMMatrix([1, 0, 0, 1, dx, dy]));
 				// Contorno exterior: trazo doble y encima el relleno.
 				ctx.strokeStyle = c.line;
 				ctx.lineWidth = 2.4;
-				ctx.stroke(body);
+				ctx.stroke(outline);
 				ctx.fillStyle = c.side;
 				ctx.fill(body);
 				ctx.fillStyle = c.paper;

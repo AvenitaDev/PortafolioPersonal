@@ -21,6 +21,7 @@ bun run build
 - **Fondo:** `SystemField.svelte` acomoda los dibujos alrededor de cada `data-station`, con el color de `data-tone`, y los desvanece junto a `data-quiet`. Las figuras están en `src/lib/iso.ts`.
 - **Física de los cables:** `src/lib/rope.ts`. El panel del inicio está en `PatchBay.svelte`.
 - **Cables que bajan por la página:** `Loom.svelte`. Mide la posición de cada `ProjectModule`, así que se acomoda solo si cambia el contenido.
+- **Capturas nuevas:** guarda el `.webp` en `static/shots/` y corre `python3 scripts/imagenes.py` (Pillow 11.3+) para generar las versiones AVIF por tamaño. Si reemplazas una, usa otro nombre: el navegador las guarda un mes.
 - **Imagen para compartir:** `static/og-es.png` y `static/og-en.png` son capturas del inicio.
 
 El panel está hecho para seis proyectos con cable. Los demás van en la lista `also`.
